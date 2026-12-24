@@ -8,6 +8,12 @@ Translate technical PDFs with an agent while keeping original artwork, vector ru
 
 [技能入口](SKILL.md) · [清单格式和命令](references/workflow.md) · [复杂页面与验收](references/quality.md)
 
+## 分批工作流
+
+为 Codewhale + DeepSeek Flash 等上下文或视觉能力受限的组合提供 [分批命令与示例](references/fast-path.md)。用 `scripts/flow.py` 去重、分批保存、生成首批样稿，恢复时用 next。表格识别提供可修订的文本框。probe 检查宿主能否看图，crop 支持 PDF 点和整页像素坐标。原有 layout.py 命令保持兼容。
+
+运行 `python -X utf8 tests/flow_test.py` 可在临时目录测试原有流程及新增功能，无需模型密钥。自动校验后仍需人工或视觉模型检查成品。
+
 ## 安装
 
 在项目根目录运行以下命令。示例使用 Python 3.11+ 和独立虚拟环境。可将克隆位置改为宿主的用户级技能目录。
@@ -38,7 +44,7 @@ macOS / Linux
 
 在支持 Agent Skills 的宿主中重新打开项目。Codewhale 可用 `/skill pdf-layout-translation`，Goose CLI 可用 `/skills pdf-layout-translation`。也可以直接要求 Agent 阅读本仓库的 SKILL.md 并执行。若使用上面的虚拟环境，请告知 Agent 解释器路径。
 
-> 用 pdf-layout-translation 将附件译为韩文。先识别正文、表格和图片内文字，保留型号、参数、插图与矢量线条。将译文写入新文件，逐页检查渲染结果，列明任何未能处理的区域。
+> 用 pdf-layout-translation 将附件译为韩文。先翻译首批正文并生成样稿，随后逐批处理表格和图内文字，保留型号、参数、插图与矢量线条。将译文写入新文件，逐页检查渲染结果，列明任何未能处理的区域。
 
 LED 显控文档可以搭配 [led-ko-translation](https://github.com/anzhi0708/led-ko-translation) 统一术语和导出偏好。两套技能可独立使用。
 
