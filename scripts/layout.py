@@ -90,7 +90,23 @@ def checked_box(coords, bounds):
     return box
 
 
-def layout(font, text, box, size, minimum, align):
+def wrap_words(font, text, width, size):
+    """Keep explicit breaks, identifiers and numbers. Break only at spaces."""
+    lines = []
+    for paragraph in text.split("\n"):
+        row = ""
+        for word in paragraph.split(" "):
+            candidate = f"{row} {word}" if row else word
+            if row and word and font.text_length(candidate, fontsize=size) > width:
+                lines.append(row.rstrip())
+                row = word
+            else:
+                row = candidate
+        lines.append(row)
+    return "\n".join(lines)
+
+
+def layout(font, text, box, size, minimum, align, leading=None):
     require(0 < minimum <= size <= 250, "invalid font size limits")
     require(align in ("left", "center", "right"), "invalid alignment")
     for c in set(text.replace("\n", "")):
@@ -98,7 +114,8 @@ def layout(font, text, box, size, minimum, align):
     rows = text.split("\n")
     require(all(r.strip() for r in rows), "use nonempty lines or an empty deletion")
     widths = [font.text_length(r, fontsize=1) for r in rows]
-    step = max(1.18, font.ascender - font.descender)
+    require(leading is None or 1.0 <= leading <= 3.0, "invalid leading")
+    step = max(leading or 1.18, font.ascender - font.descender)
     height = font.ascender - font.descender + step * (len(rows) - 1)
     z = min(size, box.width / max(widths), box.height / height)
     require(z + 0.001 >= minimum, f"overflow: needs {z:.2f}pt, minimum {minimum:.2f}pt")
@@ -147,6 +164,7 @@ def patch(page, info, edits, fonts, min_scale):
                 size,
                 edit.get("min_size", size * min_scale),
                 edit.get("align", "left"),
+                edit.get("leading"),
             )
         except ValueError as e:
             raise ValueError(f"{key}: {e}") from e
@@ -191,7 +209,8 @@ def plan_for(doc, src, path):
     for key, edit in plan["edits"].items():
         require(key in ids, f"unknown id {key}")
         require(
-            set(edit) <= {"text", "size", "bold", "align", "min_size", "color", "box"},
+            set(edit)
+            <= {"text", "size", "bold", "align", "min_size", "color", "box", "leading"},
             f"{key}: unknown edit field",
         )
         grouped[ids[key]][key] = edit

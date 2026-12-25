@@ -11,6 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+import geometry
 import layout as core
 import pymupdf as pdf
 
@@ -223,6 +224,11 @@ def plan(w, state, a):
     if a.bold:
         fonts["bold"] = pdf.Font(fontfile=str(a.bold))
     issues = {}
+    bounds = {}
+    with pdf.open(src) as doc:
+        for page, p in zip(data["pages"], doc):
+            if any(v["id"] in edits for v in page["lines"]):
+                bounds.update(geometry.cells(p, page["lines"]))
     # Defer unfit targets, never silently drop the original text.
     for page in data["pages"]:
         for line in page["lines"]:
@@ -234,12 +240,21 @@ def plan(w, state, a):
                 require(not page["rotation"] and line["horizontal"], "rotation")
                 if not edit["text"]:
                     continue
+                if k in bounds:
+                    geometry.constrain(edit, line, bounds[k])
+                if "\n" in edit["text"]:
+                    edit.setdefault("leading", 1.4 if k in bounds else 1.55)
                 b = core.checked_box(
                     edit.get("box", line["box"]),
                     pdf.Rect(0, 0, page["width"], page["height"]),
                 )
                 z = edit.get("size", line["size"])
                 face = "bold" if edit.get("bold", line["bold"]) else "regular"
+                if edit.pop("wrap", False):
+                    edit["text"] = core.wrap_words(
+                        fonts.get(face, fonts["regular"]), edit["text"], b.width, z
+                    )
+                    edit.setdefault("leading", 1.4 if k in bounds else 1.55)
                 core.layout(
                     fonts.get(face, fonts["regular"]),
                     edit["text"],
@@ -247,6 +262,7 @@ def plan(w, state, a):
                     z,
                     edit.get("min_size", z * 0.8),
                     edit.get("align", "left"),
+                    edit.get("leading"),
                 )
             except ValueError as e:
                 issues[k] = str(e)
@@ -297,6 +313,22 @@ def plan(w, state, a):
     if a.bold:
         args += ["--bold", str(a.bold)]
     subprocess.run(args, check=True)
+    if a.strict or a.rules or a.no_han:
+        audit = [
+            sys.executable,
+            "-X",
+            "utf8",
+            str(ENGINE.with_name("review.py")),
+            "audit",
+            str(src),
+            str(out),
+            str(run / "audit.json"),
+        ]
+        if a.rules:
+            audit.extend(["--rules", str(a.rules)])
+        if a.no_han:
+            audit.append("--no-han")
+        subprocess.run(audit, check=True)
     print(out)
 
 
@@ -390,6 +422,8 @@ def main():
             p.add_argument("--bold", type=Path)
             p.add_argument("--overrides", type=Path)
             p.add_argument("--strict", action="store_true")
+            p.add_argument("--rules", type=Path)
+            p.add_argument("--no-han", action="store_true")
         if name == "page":
             p.add_argument("number", type=int)
         if name == "probe":

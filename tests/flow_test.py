@@ -76,7 +76,8 @@ def test_flow():
         )
         draft("bad", "--strict", "--overrides", batch, fail="strict build blocked")
         batch.write_text(json.dumps(plan), encoding="utf8")
-        draft("done", "--strict", "--overrides", batch)
+        draft("done", "--strict", "--overrides", batch, "--no-han")
+        assert (w / "done/audit.json").exists()
         smoke.cli("verify", source, w / "done/plan.json", w / "done/candidate.pdf")
         crop = [
             "crop",
