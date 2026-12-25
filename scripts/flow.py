@@ -267,6 +267,9 @@ def plan(w, state, a):
             except ValueError as e:
                 issues[k] = str(e)
                 del edits[k]
+    with pdf.open(src) as doc:
+        for page, p in zip(data["pages"], doc):
+            geometry.balance(p, page["lines"], edits, bounds)
     # Avoid incomplete multi-line moves if one target on the page failed.
     blocked = {k.split("-")[0] for k in issues}
     for k in list(edits):

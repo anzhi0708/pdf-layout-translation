@@ -16,7 +16,7 @@ description: Translate or revise born-digital PDFs while preserving original lay
 
 ## 版式与译文审校
 
-- 优先使用 [表格、图片和审校工具](references/review.md)。首批检查修改记录的竖线、项目符号、行首缩进和日期列。多行正文默认 1.55 倍行距，表格 1.4 倍。对照原件调整 leading 和文字框。长段按语义断行，必要时用 wrap。旧计划可用 review.py refine 调整后重建。
+- 优先使用 [表格、图片和审校工具](references/review.md)。首批检查修改记录的竖线、项目符号、行首缩进和日期列。同栏同级相邻正文统一字号，先利用可用留白，避免逐段缩小。复核实际字号和段间距。多行正文默认 1.55 倍行距，表格 1.4 倍。对照原件调整 leading 和文字框。长段按语义断行，必要时用 wrap。旧计划可用 review.py refine 调整后重建。
 - flow.py draft --strict 构建后读取 audit.json。对中译韩且无需保留汉字的文档加 `--no-han --rules references/ko-review.json`，结合用户词表检查重复表达、状态语、公司全称和版权主体。建议逐项确认，不能机械替换。独立文件用 review.py audit。
 - 确认图内文字及像素坐标后用 redraw.py 替换纯色或透明底的标签。核对共享图像的全部使用页和未改区域。版本迭代用 review.py diff --previews 指定输出目录，优先复核变化页和未检查页。只有已实际查看过且像素一致的页面可复用检查记录。
 

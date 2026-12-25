@@ -18,6 +18,8 @@ python scripts/layout.py build source.pdf adjusted.json candidate.pdf --font reg
 python scripts/layout.py verify source.pdf adjusted.json candidate.pdf
 ```
 
+相邻多行正文若同栏同样式且未显式指定字号，refine 和 flow 会按行数重新分配段落空间，利用上下留白，保留段间距。检查到表格、分隔线等障碍时跳过自动分组。需要固定位置时可显式指定 size。也可给同页的多个正文编辑指定相同的非空字符串 group，按组统一可用字号。verify 从实际渲染文件的文字层检查组内字号是否一致。跨页、跨栏、未分组的正文仍需单独检查。
+
 ## 2. 翻译质量检查
 
 ```sh

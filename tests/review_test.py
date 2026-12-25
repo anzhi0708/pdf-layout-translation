@@ -152,5 +152,46 @@ def test_review():
         )
 
 
+def test_paragraphs():
+    with TemporaryDirectory() as folder:
+        w = Path(folder)
+        font = w / "test.ttf"
+        font.write_bytes(pdf.Font("korea").buffer)
+        src = w / "body.pdf"
+        with pdf.open() as doc:
+            page = doc.new_page(width=320, height=220)
+            for y, text in [(22, "Title"), (52, "One"), (110, "Two"), (170, "Next")]:
+                page.insert_text((24, y), text, fontsize=10)
+            doc.save(src)
+        edits = {
+            "p1-2": {
+                "text": "First line\nSecond line\nThird line",
+                "box": [24, 40, 290, 89],
+            },
+            "p1-3": {"text": "Fourth line\nLast line", "box": [24, 97, 290, 122]},
+        }
+        plan = save(
+            w / "plan.json",
+            {"sha256": hashlib.sha256(src.read_bytes()).hexdigest(), "edits": edits},
+        )
+        fixed = w / "fixed.json"
+        command("review", "refine", src, plan, fixed)
+        assert read(fixed)["edits"]["p1-2"]["group"] == "p1-2"
+        command("layout", "build", src, fixed, w / "result.pdf", "--font", font)
+        with pdf.open(w / "result.pdf") as doc:
+            sizes = [
+                s["size"]
+                for b in doc[0].get_text("dict", flags=0)["blocks"]
+                for line in b["lines"]
+                for s in line["spans"]
+                if 30 < s["origin"][1] < 155
+            ]
+            assert (
+                len(sizes) == 5 and max(sizes) - min(sizes) < 0.01 and min(sizes) > 9.8
+            ), sizes
+        print("PASS: adjacent paragraphs share one rendered size")
+
+
 if __name__ == "__main__":
+    test_paragraphs()
     test_review()

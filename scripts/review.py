@@ -200,6 +200,7 @@ def refine(a):
                     count += 1
                 if "\n" in edit["text"]:
                     edit.setdefault("leading", 1.4 if k in bounds else a.leading)
+            geometry.balance(p, page["lines"], plan["edits"], bounds)
     write(a.output, plan)
     print(f"{count} cell edits constrained; rebuild and inspect before delivery")
 

@@ -134,6 +134,8 @@ def patch(page, info, edits, fonts, min_scale):
     sources = {v["id"]: v for v in info["lines"]}
     require(set(edits) <= sources.keys(), "unknown source line")
     planned = []
+    shared = {}
+    fits = []
     obstacles = [pdf.Rect(v["box"]) for k, v in sources.items() if k not in edits]
     for key, edit in edits.items():
         item = sources[key]
@@ -168,6 +170,29 @@ def patch(page, info, edits, fonts, min_scale):
             )
         except ValueError as e:
             raise ValueError(f"{key}: {e}") from e
+        group = edit.get("group")
+        if group:
+            require(isinstance(group, str), "invalid paragraph group")
+            shared[group] = min(shared.get(group, size), rows[0][2])
+        fits.append((key, face, font, rows, color, box, size))
+    for key, face, font, rows, color, box, size in fits:
+        edit = edits[key]
+        group = edit.get("group")
+        if group:
+            minimum = edit.get("min_size", size * min_scale)
+            require(
+                shared[group] >= minimum - 0.001,
+                f"{key}: group below minimum font size",
+            )
+            rows = layout(
+                font,
+                edit["text"],
+                box,
+                shared[group],
+                shared[group],
+                edit.get("align", "left"),
+                edit.get("leading"),
+            )
         planned.append((face, font, rows, pdf.sRGB_to_pdf(color)))
     # Strike a narrow band inside each line, preserving rules and bitmap pixels.
     for key in edits:
@@ -210,7 +235,17 @@ def plan_for(doc, src, path):
         require(key in ids, f"unknown id {key}")
         require(
             set(edit)
-            <= {"text", "size", "bold", "align", "min_size", "color", "box", "leading"},
+            <= {
+                "text",
+                "size",
+                "bold",
+                "align",
+                "min_size",
+                "color",
+                "box",
+                "leading",
+                "group",
+            },
             f"{key}: unknown edit field",
         )
         grouped[ids[key]][key] = edit
@@ -231,9 +266,26 @@ def verify(original, result, plan, info, grouped):
             f"page {n}: extracted characters differ from plan",
         )
         original_lines = {v["id"]: v for v in data["lines"]}
+        group_sizes = {}
         for key, edit in grouped[n].items():
             if edit["text"]:
                 target = pdf.Rect(edit.get("box", original_lines[key]["box"]))
+                if edit.get("group"):
+                    spans = [
+                        s
+                        for b in q.get_text(
+                            "dict", clip=target + (-1, -1, 1, 1), flags=0
+                        )["blocks"]
+                        for line in b["lines"]
+                        for s in line["spans"]
+                        if s["text"].strip()
+                    ]
+                    require(spans, f"{key}: missing paragraph")
+                    z = group_sizes.setdefault(edit["group"], spans[0]["size"])
+                    require(
+                        all(abs(s["size"] - z) < 0.01 for s in spans),
+                        f"{key}: inconsistent paragraph size",
+                    )
                 nearby = q.get_text("text", clip=target + (-1, -1, 1, 1), flags=0)
                 require(
                     norm(edit["text"]) in norm(nearby),
